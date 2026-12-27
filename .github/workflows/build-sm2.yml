@@ -84,6 +84,7 @@ jobs:
           done
           [ "$gagal" = 0 ] || exit 1
           rm -f "$W/default.xbe" "$RUNNER_TEMP/x.xbe"
+          (cd privat && zip -qr "$L/spiderman2-source.zip" spiderman2 -x '*.xbe' '*.enc' '*.iso' '*.jks' '*.keystore')
           rm -rf privat
 
       - name: Perbaikan SDK (poin 11)
@@ -135,6 +136,9 @@ jobs:
           bash gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace \
             > "$L/build.log" 2>&1 || { echo "::error::build gagal, lihat build.log di Release privat"; exit 1; }
           cp app/build/outputs/apk/release/app-release.apk "$L/SpiderMan2.apk"
+          # libmain.so yang masih punya simbol, untuk membaca alamat crash
+          SO="$(find app/build/intermediates -name libmain.so -path '*arm64*' -printf '%s %p\n' | sort -rn | head -1 | cut -d' ' -f2-)"
+          if [ -n "$SO" ]; then zip -qj "$L/libmain-simbol.zip" "$SO"; else echo "::warning::libmain.so tidak ditemukan"; fi
 
       - name: Kirim ke Release privat
         if: always()
