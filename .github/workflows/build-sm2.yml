@@ -135,6 +135,23 @@ jobs:
           cd "$W"
           bash gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace \
             > "$L/build.log" 2>&1 || { echo "::error::build gagal, lihat build.log di Release privat"; exit 1; }
+          python3 - > "$L/fungsi.txt" <<'PY' || true
+          import bisect, glob, re
+          funcs = {}
+          for p in glob.glob('generated/**/x86_recomp.*.cpp', recursive=True):
+              for m in re.finditer(r'(?ms)^X86_FUNC\(__imp__(\w+)\) \{.*?^\}', open(p).read()):
+                  x = re.fullmatch(r'sub_([0-9A-F]{8})', m.group(1))
+                  if x: funcs[int(x.group(1), 16)] = m.group(0)
+          keys = sorted(funcs)
+          want = []
+          for a in (0x438D4E, 0x4392C1, 0x439184, 0x38BAD1, 0x395F12):
+              i = bisect.bisect_right(keys, a) - 1
+              if i >= 0 and keys[i] not in want: want.append(keys[i])
+          for k in list(want[:2]):
+              name = 'sub_%08X(' % k
+              want += [c for c in keys if c not in want and name in funcs[c]][:4]
+          print('\n\n'.join(funcs[k] for k in want) or 'fungsi tidak ditemukan')
+          PY
           cp app/build/outputs/apk/release/app-release.apk "$L/SpiderMan2.apk"
           # libmain.so yang masih punya simbol, untuk membaca alamat crash
           SO="$(find app/build/intermediates -name libmain.so -path '*arm64*' -printf '%s %p\n' | sort -rn | head -1 | cut -d' ' -f2-)"
