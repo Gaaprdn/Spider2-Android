@@ -86,6 +86,13 @@ jobs:
           rm -f "$W/default.xbe" "$RUNNER_TEMP/x.xbe"
           rm -rf privat
 
+      - name: Perbaikan SDK (poin 11)
+        run: |
+          F="$W/sdk/runtime/kernel/xboxkrnl.cpp"
+          # game mencari ujung stack dengan MmQueryAddressProtect; halaman yang tidak dipakai harus menjawab 0
+          sed -i 's|MmQueryAddressProtect, 1) { return 4; }|MmQueryAddressProtect, 1) { return mem::IsCommitted(a[0]) ? 4 : 0; }|' "$F"
+          grep -q 'mem::IsCommitted(a\[0\]) ? 4 : 0' "$F" || { echo "::error::perbaikan MmQueryAddressProtect tidak terpasang"; exit 1; }
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
