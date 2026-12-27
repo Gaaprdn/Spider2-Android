@@ -1,0 +1,36 @@
+# Poin 4: build xbe_symbols. Simpan sebagai .github/workflows/alat.yml di repo privat SM2.
+name: alat
+on:
+  workflow_dispatch:
+  push:
+    paths: [sm2.zip, .github/workflows/alat.yml]
+
+jobs:
+  xbe_symbols:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ekstrak sm2.zip
+        run: unzip -oq sm2.zip
+      - name: Build
+        run: |
+          set -o pipefail
+          {
+            cmake -S tools -B out -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+            cmake --build out --target xbe_symbols -j "$(nproc)"
+          } 2>&1 | tee build.log
+      - name: Uji jalan
+        run: |
+          rc=0; ./out/xbe_symbols > uji.log 2>&1 || rc=$?
+          cat uji.log; echo "exit=$rc" | tee -a uji.log
+          grep -q "usage: xbe_symbols" uji.log
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: xbe_symbols
+          path: |
+            out/xbe_symbols
+            build.log
+            uji.log
+          if-no-files-found: ignore
