@@ -1,0 +1,95 @@
+# Poin 5: buat config/game.toml Spider-Man 2 dan daftar simbol dikenali/hilang.
+# Secrets: PRIVATE_TOKEN (wajib), XBE_KEY (hanya bila di repo privat cuma ada default.xbe.enc)
+# Log repo publik bisa dibaca siapa saja: semua hasil turunan game ditulis ke file, lalu ke Release repo privat.
+name: simbol
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PRIVAT: gaaprdn/private-xbox
+  TAG: sm2-analisis
+  XBE_SHA1: 853bcb253c5baea2d7e2d9b59e5888b4c87bb402
+
+jobs:
+  simbol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.PRIVAT }}
+          token: ${{ secrets.PRIVATE_TOKEN }}
+          path: privat
+          sparse-checkout: spiderman2
+          persist-credentials: false
+
+      - name: Siapkan XBE
+        env:
+          XBE_KEY: ${{ secrets.XBE_KEY }}
+        run: |
+          mkdir -p assets config hasil
+          if [ -f privat/spiderman2/default.xbe ]; then
+            cp privat/spiderman2/default.xbe assets/default.xbe
+          elif [ -f privat/spiderman2/default.xbe.enc ]; then
+            XBE_KEY="$(printf '%s' "$XBE_KEY" | tr -d '[:space:]')"
+            export XBE_KEY
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in privat/spiderman2/default.xbe.enc \
+              -out assets/default.xbe -pass env:XBE_KEY 2>/dev/null \
+              || { echo "::error::dekripsi gagal, cek secret XBE_KEY"; exit 1; }
+          else
+            echo "::error::spiderman2/default.xbe tidak ada di repo privat"; exit 1
+          fi
+          echo "$XBE_SHA1  assets/default.xbe" | sha1sum -c --quiet - || { echo "::error::SHA-1 XBE salah"; exit 1; }
+
+      - name: Build xbe_symbols
+        run: |
+          cmake -S tools -B out/tools -DCMAKE_BUILD_TYPE=Release
+          cmake --build out/tools --target xbe_symbols -j"$(nproc)"
+
+      - name: Pindai simbol
+        run: |
+          out/tools/xbe_symbols assets/default.xbe sdk/xdk --out config/game.toml --name spiderman2 > hasil/simbol.log 2>&1 \
+            || { echo "::error::xbe_symbols gagal, lihat simbol.log di Release privat"; exit 1; }
+          cp config/game.toml hasil/game.toml
+
+      - name: Laporan dikenali dan hilang
+        run: |
+          python3 - > hasil/laporan_simbol.txt 2>> hasil/simbol.log <<'PY'
+          import tomllib
+          t = tomllib.load(open('config/game.toml', 'rb'))
+          semua = {**t.get('symbols', {}), **t.get('data', {})}
+          def grup(n):
+              if 'DirectSound' in n or n.startswith('DSound') or n.startswith('XAudio'): return 'DSound'
+              if n.startswith(('D3D', 'CDevice', 'Direct3D', 'Lock2D')): return 'D3D'
+              if n.startswith(('XMV', 'Bink')): return 'Video'
+              if n.startswith(('XNet', 'XOnline', 'WSA')) or n[:1].islower() and not n.startswith('crt'): return 'Jaringan'
+              if n.startswith(('X', 'MU')): return 'XAPI'
+              return 'Lain'
+          ada = sum(1 for v in semua.values() if v)
+          print(f'total {len(semua)}, dikenali {ada}, hilang {len(semua) - ada}')
+          for g in ['D3D', 'DSound', 'XAPI', 'Video', 'Jaringan', 'Lain']:
+              ns = sorted(n for n in semua if grup(n) == g)
+              hilang = [n for n in ns if not semua[n]]
+              print(f'\n== {g}: dikenali {len(ns) - len(hilang)}, hilang {len(hilang)}')
+              for n in ns:
+                  if semua[n]: print(f'  ADA    {n} = 0x{semua[n]:X}')
+              for n in hilang: print(f'  HILANG {n}')
+          if not any(n.startswith('XMV') for n in semua):
+              print('\nCatatan: database tanda tangan SDK tidak memuat XMV, jadi video .xmv harus ditangani di poin 6.')
+          PY
+
+      - name: Kirim ke Release privat
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        run: |
+          ls hasil/* >/dev/null 2>&1 || exit 0
+          gh release view "$TAG" -R "$PRIVAT" >/dev/null 2>&1 \
+            || gh release create "$TAG" -R "$PRIVAT" --title "Analisis Spider-Man 2" --notes "Hasil poin 5" --latest=false >/dev/null
+          gh release upload "$TAG" hasil/* -R "$PRIVAT" --clobber
