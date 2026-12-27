@@ -1,4 +1,4 @@
-# Repo publik Spider2-Android. Secrets: PRIVATE_TOKEN, KEYSTORE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+# Repo publik Spider2-Android. Secrets: PRIVATE_TOKEN, XBE_KEY, KEYSTORE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
 # Log repo publik bisa dibaca orang lain: semua output turunan game masuk file, lalu ke Release repo privat.
 name: build-sm2
 
@@ -27,6 +27,8 @@ jobs:
           path: privat
 
       - name: Susun folder kerja
+        env:
+          XBE_KEY: ${{ secrets.XBE_KEY }}
         run: |
           W="$RUNNER_TEMP/game"; L="$RUNNER_TEMP/logs"
           mkdir -p "$W" "$L"
@@ -39,11 +41,49 @@ jobs:
           [ -d sdk ] && [ -f tools/CMakeLists.txt ] || { echo "::error::sdk/ atau tools/CMakeLists.txt tidak ada di repo publik"; exit 1; }
           rm -rf "$W/sdk"; cp -r sdk "$W/sdk"
           mkdir -p "$W/tools" "$W/assets" "$W/config"; cp tools/CMakeLists.txt "$W/tools/"
-          for f in default.xbe CMakeLists.txt gradlew tools/ensure_symbols.py tools/host_symbols.txt; do
-            [ -f "$W/$f" ] || { echo "::error::$f tidak ada di spiderman2/"; exit 1; }
+          # default.xbe dicari di seluruh repo privat (juga di dalam zip), dikenali dari SHA-1
+          X="$W/assets/default.xbe"
+          cocok() { [ "$(sha1sum < "$1" | cut -d' ' -f1)" = "$XBE_SHA1" ]; }
+          while IFS= read -r -d '' f; do
+            if cocok "$f"; then cp "$f" "$X"; break; fi
+          done < <(find privat "$W" -path privat/.git -prune -o -type f -iname '*.xbe' -print0)
+          if [ ! -f "$X" ]; then
+            while IFS= read -r -d '' z; do
+              for m in $(unzip -Z1 "$z" 2>/dev/null | grep -iE '(^|/)default\.xbe$' || true); do
+                unzip -p "$z" "$m" > "$RUNNER_TEMP/x.xbe" && cocok "$RUNNER_TEMP/x.xbe" && cp "$RUNNER_TEMP/x.xbe" "$X"
+              done
+              [ -f "$X" ] && break
+            done < <(find privat -path privat/.git -prune -o -type f -iname '*.zip' -print0)
+          fi
+          # default.xbe.enc (AES-256-CBC, PBKDF2 200000, sama seperti workflow Street2)
+          if [ ! -f "$X" ]; then
+            ENC="$(find privat "$W" -path privat/.git -prune -o -type f -iname '*.xbe.enc' -print -quit)"
+            if [ -z "$ENC" ]; then
+              Z="$(find privat -path privat/.git -prune -o -type f -iname '*.zip' -print0 | while IFS= read -r -d '' z; do
+                    if unzip -Z1 "$z" 2>/dev/null | grep -qiE '(^|/)default\.xbe\.enc$'; then printf '%s' "$z"; break; fi; done)"
+              if [ -n "$Z" ]; then
+                ENC="$RUNNER_TEMP/default.xbe.enc"
+                unzip -p "$Z" "$(unzip -Z1 "$Z" | grep -iE '(^|/)default\.xbe\.enc$' | head -1)" > "$ENC"
+              fi
+            fi
+            if [ -n "$ENC" ]; then
+              K="$(printf '%s' "$XBE_KEY" | tr -d '[:space:]')"
+              [ -n "$K" ] || { echo "::error::secret XBE_KEY belum diisi"; exit 1; }
+              K="$K" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$ENC" -out "$X" -pass env:K 2>/dev/null \
+                || { echo "::error::dekripsi gagal: XBE_KEY tidak cocok dengan default.xbe.enc"; exit 1; }
+              cocok "$X" || { echo "::error::hasil dekripsi bukan XBE Spider-Man 2 (SHA-1 beda)"; exit 1; }
+            fi
+          fi
+          gagal=0
+          if [ ! -f "$X" ]; then
+            gagal=1
+            echo "::error::default.xbe (SHA-1 cocok) tidak ada di repo privat. Unggah spiderman2/default.xbe.enc"
+          fi
+          for f in CMakeLists.txt gradlew tools/ensure_symbols.py tools/host_symbols.txt; do
+            [ -f "$W/$f" ] || { gagal=1; echo "::error::$f tidak ada: isi spiderman.zip belum ada di repo privat"; }
           done
-          mv "$W/default.xbe" "$W/assets/default.xbe"
-          echo "$XBE_SHA1  $W/assets/default.xbe" | sha1sum -c --quiet - || { echo "::error::SHA-1 XBE salah"; exit 1; }
+          [ "$gagal" = 0 ] || exit 1
+          rm -f "$W/default.xbe" "$RUNNER_TEMP/x.xbe"
           rm -rf privat
 
       - uses: actions/setup-java@v5
