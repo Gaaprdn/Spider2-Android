@@ -1,0 +1,102 @@
+# Repo publik Spider2-Android. Secrets: PRIVATE_TOKEN, KEYSTORE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+# Log repo publik bisa dibaca orang lain: semua output turunan game masuk file, lalu ke Release repo privat.
+name: build-sm2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: gaaprdn/private-xbox
+  XBE_SHA1: 853bcb253c5baea2d7e2d9b59e5888b4c87bb402
+  TAG: sm2-apk
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          token: ${{ secrets.PRIVATE_TOKEN }}
+          path: privat
+
+      - name: Susun folder kerja
+        run: |
+          W="$RUNNER_TEMP/game"; L="$RUNNER_TEMP/logs"
+          mkdir -p "$W" "$L"
+          echo "W=$W" >> "$GITHUB_ENV"; echo "L=$L" >> "$GITHUB_ENV"
+          cp -r privat/spiderman2/. "$W/"
+          for z in privat/spiderman.zip privat/spiderman2/spiderman.zip; do
+            if [ -f "$z" ]; then unzip -oq "$z" -d "$W"; fi
+          done
+          if [ ! -d sdk ] && [ -f sm2.zip ]; then unzip -oq sm2.zip; fi
+          [ -d sdk ] && [ -f tools/CMakeLists.txt ] || { echo "::error::sdk/ atau tools/CMakeLists.txt tidak ada di repo publik"; exit 1; }
+          rm -rf "$W/sdk"; cp -r sdk "$W/sdk"
+          mkdir -p "$W/tools" "$W/assets" "$W/config"; cp tools/CMakeLists.txt "$W/tools/"
+          for f in default.xbe CMakeLists.txt gradlew tools/ensure_symbols.py tools/host_symbols.txt; do
+            [ -f "$W/$f" ] || { echo "::error::$f tidak ada di spiderman2/"; exit 1; }
+          done
+          mv "$W/default.xbe" "$W/assets/default.xbe"
+          echo "$XBE_SHA1  $W/assets/default.xbe" | sha1sum -c --quiet - || { echo "::error::SHA-1 XBE salah"; exit 1; }
+          rm -rf privat
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Alat build
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build clang > /dev/null
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$S" --licenses > /dev/null || true
+          "$S" "platforms;android-34" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+
+      - name: Keystore
+        env:
+          KEYSTORE64: ${{ secrets.KEYSTORE64 }}
+        run: |
+          [ -n "$KEYSTORE64" ] || { echo "::error::secret KEYSTORE64 belum diisi"; exit 1; }
+          echo "$KEYSTORE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "BLACK_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Rekompilasi (poin 8)
+        run: |
+          cd "$W"
+          {
+            cmake -S tools -B "$RUNNER_TEMP/tools" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ &&
+            cmake --build "$RUNNER_TEMP/tools" &&
+            "$RUNNER_TEMP/tools/xbe_symbols" assets/default.xbe sdk/xdk --out config/game.toml --name game &&
+            python3 tools/ensure_symbols.py config/game.toml tools/host_symbols.txt &&
+            "$RUNNER_TEMP/tools/xbe_recomp" config/game.toml --xdk sdk/xdk
+          } > "$L/recomp.log" 2>&1 || { echo "::error::rekompilasi gagal, lihat recomp.log di Release privat"; exit 1; }
+
+      - name: Build APK (poin 10)
+        env:
+          BLACK_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          BLACK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BLACK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          cd "$W"
+          bash gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace \
+            > "$L/build.log" 2>&1 || { echo "::error::build gagal, lihat build.log di Release privat"; exit 1; }
+          cp app/build/outputs/apk/release/app-release.apk "$L/SpiderMan2.apk"
+
+      - name: Kirim ke Release privat
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        run: |
+          [ -n "$L" ] || exit 0
+          cp "$W/config/game.toml" "$L/" 2>/dev/null || true
+          grep -hE -A3 'error[ :]|FAILED|What went wrong|undefined symbol|duplicate symbol' "$L"/*.log 2>/dev/null | head -150 > "$L/error.txt" || true
+          gh release view "$TAG" -R "$PRIVATE_REPO" > /dev/null 2>&1 ||
+            gh release create "$TAG" -R "$PRIVATE_REPO" --title "SM2 APK" --notes "Hasil build otomatis" > /dev/null
+          find "$L" -type f -size +0 -print0 | xargs -0 -r gh release upload "$TAG" -R "$PRIVATE_REPO" --clobber > /dev/null
