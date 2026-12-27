@@ -150,6 +150,7 @@ jobs:
           for k in list(want[:2]):
               name = 'sub_%08X(' % k
               want += [c for c in keys if c not in want and name in funcs[c]][:4]
+          want = [k for k in keys if 0x438800 <= k < 0x439500]  # semua fungsi suara di area ini
           print('\n\n'.join(funcs[k] for k in want) or 'fungsi tidak ditemukan')
           PY
           cp app/build/outputs/apk/release/app-release.apk "$L/SpiderMan2.apk"
