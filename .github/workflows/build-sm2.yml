@@ -143,7 +143,7 @@ jobs:
           BLACK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd "$W"
-          bash gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace \
+          bash gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} -PgithubRepo=${{ github.repository }} --no-daemon --stacktrace \
             > "$L/build.log" 2>&1 || { echo "::error::build gagal, lihat build.log di Release privat"; exit 1; }
           python3 - > "$L/fungsi.txt" <<'PY' || true
           import bisect, glob, re
