@@ -1,4 +1,4 @@
-# Repo publik Spider2-Android. Secrets: PRIVATE_TOKEN, XBE_KEY, KEYSTORE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+# Repo publik Spider2-Android. Secrets: PRIVATE_TOKEN, XBE_KEY, PRDNXBE_KEY, KEYSTORE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
 # Log repo publik bisa dibaca orang lain: semua output turunan game masuk file, lalu ke Release repo privat.
 name: build-sm2
 
@@ -84,8 +84,18 @@ jobs:
           done
           [ "$gagal" = 0 ] || exit 1
           rm -f "$W/default.xbe" "$RUNNER_TEMP/x.xbe"
-          (cd privat && zip -qr "$L/spiderman2-source.zip" spiderman2 -x '*.xbe' '*.enc' '*.iso' '*.jks' '*.keystore')
+          (cd privat && zip -qr "$L/spiderman2-source.zip" spiderman2 -x '*.xbe' '*.xbe.enc' '*.iso' '*.jks' '*.keystore')
           rm -rf privat
+
+      - name: Buka PrdnXBE
+        env:
+          PRDNXBE_KEY: ${{ secrets.PRDNXBE_KEY }}
+        run: |
+          [ -n "$PRDNXBE_KEY" ] || { echo "::error::secret PRDNXBE_KEY belum diisi"; exit 1; }
+          printf '%s' "$PRDNXBE_KEY" | tr -d '[:space:]' > "$RUNNER_TEMP/prdnxbe.key"
+          ok=0; sh "$W/buka.sh" "$RUNNER_TEMP/prdnxbe.key" || ok=1
+          rm -f "$RUNNER_TEMP/prdnxbe.key"
+          [ "$ok" = 0 ] || { echo "::error::PrdnXBE tidak bisa dibuka: cek PRDNXBE_KEY dan prdnxbe.enc"; exit 1; }
 
       - name: Perbaikan SDK (poin 11)
         run: |
