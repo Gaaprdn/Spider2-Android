@@ -19,12 +19,12 @@
   // 2. INFO UMUM
   "umum": {
     "aktif": true,
-    "judul": "INFORMASI TERBARU",
+    "judul": "PRDN TEAM NEWS",
     "isi": [
-      "Game ini sedang berada di tahap pengembangan",
-      "Kami sedang mengerjakan MotoGP14 Vita Jadi Tetap support ya",
-      "Untuk yang ingin mensupport kita bisa donasi dibawah (support)",
-      "Jangan sampai sampai ketinggalan infomasi terbaru kita, join telegram kita"
+      "Spiderman2 masih dalam tahap pengembangan",
+      "MotoGP 14 Vita adalah proyek selanjutnya",
+      "Jangan lupa untuk support terus Prdn Team.",
+      "Selamat Bermain!!"
     ],
     "tombol": "BUKA",
     "tautan": ""
