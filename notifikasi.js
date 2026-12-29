@@ -14,7 +14,7 @@
       "Penambahan Log pengaturan baru"
     ],
     "tombol": "UNDUH",
-    "tautan": ""
+    "tautan": "https://github.com/PrdnID/SM2-Android/releases/tag/0.1.1"
   },
 
   // 2. INFO UMUM
