@@ -5,9 +5,9 @@
 {
   // 1. INFO UPDATE
   "update": {
-    "aktif": false,
+    "aktif": true,
     "judul": "UPDATE BARU",
-    "versi": "0.2.0",
+    "versi": "0.1.0",
     "changelog": [
       "Perbaikan kinerja & stabilitas",
       "Perbaikan bug pada audio & grafis"
