@@ -7,10 +7,11 @@
   "update": {
     "aktif": true,
     "judul": "UPDATE BARU",
-    "versi": "0.1.0",
+    "versi": "0.1.1",
     "changelog": [
-      "Perbaikan kinerja & stabilitas",
-      "Perbaikan bug pada audio & grafis"
+      "Perbaikan Load Game tidak terbaca",
+      "Perbaikan Audio dan Speed Cutscene"
+      "Penambahan Log pengaturan baru"
     ],
     "tombol": "UNDUH",
     "tautan": ""
