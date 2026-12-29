@@ -5,7 +5,7 @@
 {
   // 1. INFO UPDATE
   "update": {
-    "aktif": true,
+    "aktif": false,
     "judul": "UPDATE BARU",
     "versi": "0.2.0",
     "changelog": [
@@ -19,10 +19,12 @@
   // 2. INFO UMUM
   "umum": {
     "aktif": true,
-    "judul": "INFO",
+    "judul": "INFORMASI TERBARU",
     "isi": [
-      "Selamat bermain!",
-      "Gabung Telegram untuk kabar terbaru"
+      "Game ini sedang berada di tahap pengembangan",
+      "Kami sedang mengerjakan MotoGP14 Vita Jadi Tetap support ya"
+      "Untuk yang ingin mensupport kita bisa donasi dibawah (support)"
+      "Jangan sampai sampai ketinggalan infomasi terbaru kita, join telegram kita"
     ],
     "tombol": "BUKA",
     "tautan": ""
@@ -31,7 +33,7 @@
   // 3. LINK TOMBOL BAWAH
   "link": {
     "github": "https://github.com/PrdnID",
-    "telegram": "",
+    "telegram": "https://t.me/PrdnID",
     "support": "https://sociabuzz.com/prdnid"
   }
 }
