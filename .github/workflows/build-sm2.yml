@@ -84,7 +84,12 @@ jobs:
           done
           [ "$gagal" = 0 ] || exit 1
           rm -f "$W/default.xbe" "$RUNNER_TEMP/x.xbe"
-          (cd privat && zip -qr "$L/spiderman2-source.zip" spiderman2 -x '*.xbe' '*.xbe.enc' '*.iso' '*.jks' '*.keystore')
+          # satu zip berisi dua sumber: publik/ (repo ini) dan private/ (repo privat)
+          S="$RUNNER_TEMP/sumber"; mkdir -p "$S/private"
+          git archive --prefix=publik/ HEAD | tar -x -C "$S"
+          cp -r privat/spiderman2 "$S/private/"
+          (cd "$S" && zip -qr "$L/spiderman2-source.zip" publik private -x '*.xbe' '*.xbe.enc' '*.iso' '*.jks' '*.keystore' '*.key')
+          rm -rf "$S"
           rm -rf privat
 
       - name: Buka PrdnXBE
