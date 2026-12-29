@@ -22,8 +22,8 @@
     "judul": "INFORMASI TERBARU",
     "isi": [
       "Game ini sedang berada di tahap pengembangan",
-      "Kami sedang mengerjakan MotoGP14 Vita Jadi Tetap support ya"
-      "Untuk yang ingin mensupport kita bisa donasi dibawah (support)"
+      "Kami sedang mengerjakan MotoGP14 Vita Jadi Tetap support ya",
+      "Untuk yang ingin mensupport kita bisa donasi dibawah (support)",
       "Jangan sampai sampai ketinggalan infomasi terbaru kita, join telegram kita"
     ],
     "tombol": "BUKA",
